@@ -1,0 +1,7 @@
+﻿################################################################################
+# This .gitignore file was automatically created by Microsoft(R) Visual Studio.
+################################################################################
+
+/DHScreenWatermarkSol/.vs/DHScreenWatermarkSol
+/DHScreenWatermarkSol/output
+/DHScreenWatermarkSol/workspace/DHScreenWatermark/obj
