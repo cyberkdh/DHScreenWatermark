@@ -5,9 +5,11 @@
 //	History			: 2026-06-16 최초 작성
 //				  2026-06-16 SettingsWindow 트레이 메뉴 항목 추가
 //				  2026-06-16 시작 시 JSON 설정 불러오기 추가
+//				  2026-06-24 전역 단축키(Ctrl+Shift+W) 추가
 //	Copyrights		: Copyright ⓒCYBERKDH. All Rights Reserved.
 //////////////////////////////////////////////////////////////////////////////////////////////////
 
+using DHScreenWatermark.Helpers;
 using DHScreenWatermark.Models;
 using DHScreenWatermark.Services;
 using DHScreenWatermark.Views;
@@ -24,6 +26,8 @@ namespace DHScreenWatermark
         private WatermarkService? _watermarkService;
         private WatermarkSettings _settings = new WatermarkSettings();  // Load()로 교체됨
         private SettingsWindow?   _settingsWindow;  // 중복 열기 방지용
+        private HotkeyService?    _hotkeyService;
+        private Window?           _hotkeyWindow;    // 핫키 메시지 수신용 숨김 창
 
         protected override void OnStartup(StartupEventArgs e)
         {
@@ -39,6 +43,7 @@ namespace DHScreenWatermark
             _watermarkService.Show();
 
             InitTrayIcon();
+            InitHotkey();
         }
 
         // 시스템 트레이(system tray) 아이콘 및 우클릭 메뉴 초기화 / Initialize system tray icon and context menu
@@ -98,8 +103,50 @@ namespace DHScreenWatermark
             _settingsWindow.Show();
         }
 
+        // 전역 단축키(Ctrl+Shift+W) 등록
+        // RegisterHotKey는 창 핸들(HWND)이 필요하므로 숨김 보조 창을 사용한다.
+        private void InitHotkey()
+        {
+            _hotkeyWindow = new Window
+            {
+                Width = 0, Height = 0,
+                WindowStyle = System.Windows.WindowStyle.None,
+                ShowInTaskbar = false,
+                Visibility = Visibility.Hidden,
+            };
+            _hotkeyWindow.Show(); // HWND 생성을 위해 한 번 Show() 필요
+
+            _hotkeyService = new HotkeyService();
+            bool ok = _hotkeyService.Register(
+                _hotkeyWindow,
+                Win32Helper.MOD_CONTROL | Win32Helper.MOD_SHIFT,
+                'W');         // 가상 키 코드: 'W' = 0x57
+
+            if (!ok)
+            {
+                // 다른 앱이 이미 Ctrl+Shift+W를 점유한 경우
+                System.Windows.MessageBox.Show(
+                    "Ctrl+Shift+W 단축키를 등록할 수 없습니다.\n다른 프로그램이 이미 사용 중일 수 있습니다.",
+                    "DHScreenWatermark",
+                    MessageBoxButton.OK,
+                    MessageBoxImage.Warning);
+                return;
+            }
+
+            _hotkeyService.HotkeyPressed += (s, e) =>
+            {
+                _watermarkService?.Toggle();
+                if (_trayIcon?.ContextMenuStrip?.Items[0] is ToolStripMenuItem menuToggle)
+                    menuToggle.Text = (_watermarkService?.IsVisible == true)
+                        ? "워터마크 켜기 / 끄기 (Toggle) [ON]"
+                        : "워터마크 켜기 / 끄기 (Toggle) [OFF]";
+            };
+        }
+
         protected override void OnExit(ExitEventArgs e)
         {
+            _hotkeyService?.Dispose();
+            _hotkeyWindow?.Close();
             _trayIcon?.Dispose();
             base.OnExit(e);
         }

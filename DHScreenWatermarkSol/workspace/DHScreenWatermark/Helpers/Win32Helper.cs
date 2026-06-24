@@ -33,5 +33,23 @@ namespace DHScreenWatermark.Helpers
         public const int GWL_EXSTYLE     = -20;         // 확장 스타일 인덱스 / Extended style index
         public const int WS_EX_TOOLWINDOW = 0x00000080; // Alt+Tab 목록에서 제외 / Exclude from Alt+Tab task switcher
         public const int WS_EX_NOACTIVATE = 0x08000000; // 클릭해도 포커스 받지 않음 / Window does not gain focus on click
+
+        // 전역 단축키(global hotkey) 등록/해제
+        // id  : 애플리케이션 내 고유 식별자 (0x0000~0xBFFF)
+        // fsModifiers: MOD_* 플래그 조합
+        // vk  : 가상 키 코드 (Virtual-Key code)
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool RegisterHotKey(IntPtr hWnd, int id, uint fsModifiers, uint vk);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool UnregisterHotKey(IntPtr hWnd, int id);
+
+        public const uint MOD_ALT     = 0x0001; // Alt
+        public const uint MOD_CONTROL = 0x0002; // Ctrl
+        public const uint MOD_SHIFT   = 0x0004; // Shift
+        public const uint MOD_WIN     = 0x0008; // Win
+        public const uint MOD_NOREPEAT = 0x4000; // 키를 누르고 있어도 반복 발생 안 함
+
+        public const int WM_HOTKEY = 0x0312; // 핫키 발생 시 윈도우 메시지 코드
     }
 }
