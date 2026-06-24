@@ -37,6 +37,14 @@ namespace DHScreenWatermark.Services
             return Win32Helper.RegisterHotKey(helper.Handle, HotkeyId, modifiers | Win32Helper.MOD_NOREPEAT, vk);
         }
 
+        // 키 조합 변경 — 기존 등록 해제 후 새 키 조합으로 재등록
+        public bool Reregister(uint modifiers, uint vk)
+        {
+            if (_source == null) return false;
+            Win32Helper.UnregisterHotKey(_source.Handle, HotkeyId);
+            return Win32Helper.RegisterHotKey(_source.Handle, HotkeyId, modifiers | Win32Helper.MOD_NOREPEAT, vk);
+        }
+
         public void Dispose()
         {
             _source?.RemoveHook(OnMessage);

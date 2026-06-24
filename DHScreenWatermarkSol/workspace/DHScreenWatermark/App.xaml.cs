@@ -16,6 +16,7 @@ using DHScreenWatermark.Views;
 using System.Drawing;
 using System.Windows;
 using System.Windows.Forms;
+using System.Windows.Input;
 using Application = System.Windows.Application;
 
 namespace DHScreenWatermark
@@ -98,12 +99,12 @@ namespace DHScreenWatermark
                 return;
             }
 
-            _settingsWindow = new SettingsWindow(_settings, _watermarkService!);
+            _settingsWindow = new SettingsWindow(_settings, _watermarkService!, OnHotkeySettingsChanged);
             _settingsWindow.Closed += (s, e) => _settingsWindow = null; // 닫히면 참조 해제 / Clear reference on close
             _settingsWindow.Show();
         }
 
-        // 전역 단축키(Ctrl+Shift+W) 등록
+        // 전역 단축키 등록 — 설정(WatermarkSettings)에서 키 조합을 읽는다.
         // RegisterHotKey는 창 핸들(HWND)이 필요하므로 숨김 보조 창을 사용한다.
         private void InitHotkey()
         {
@@ -112,35 +113,56 @@ namespace DHScreenWatermark
                 Width = 0, Height = 0,
                 WindowStyle = System.Windows.WindowStyle.None,
                 ShowInTaskbar = false,
-                Visibility = Visibility.Hidden,
             };
-            _hotkeyWindow.Show(); // HWND 생성을 위해 한 번 Show() 필요
+            // Show() → Hide() 순서로 HWND를 먼저 생성한 뒤 숨긴다.
+            // Visibility=Hidden을 Show() 이전에 설정하면 HwndSource가 null이 되어 훅(hook)이 연결되지 않는다.
+            _hotkeyWindow.Show();
+            _hotkeyWindow.Hide();
 
             _hotkeyService = new HotkeyService();
-            bool ok = _hotkeyService.Register(
-                _hotkeyWindow,
-                Win32Helper.MOD_CONTROL | Win32Helper.MOD_SHIFT,
-                'W');         // 가상 키 코드: 'W' = 0x57
 
-            if (!ok)
+            if (!TryRegisterHotkey(_settings))
             {
-                // 다른 앱이 이미 Ctrl+Shift+W를 점유한 경우
-                System.Windows.MessageBox.Show(
-                    "Ctrl+Shift+W 단축키를 등록할 수 없습니다.\n다른 프로그램이 이미 사용 중일 수 있습니다.",
-                    "DHScreenWatermark",
-                    MessageBoxButton.OK,
-                    MessageBoxImage.Warning);
+                ShowHotkeyConflictWarning(_settings);
                 return;
             }
 
-            _hotkeyService.HotkeyPressed += (s, e) =>
-            {
-                _watermarkService?.Toggle();
-                if (_trayIcon?.ContextMenuStrip?.Items[0] is ToolStripMenuItem menuToggle)
-                    menuToggle.Text = (_watermarkService?.IsVisible == true)
-                        ? "워터마크 켜기 / 끄기 (Toggle) [ON]"
-                        : "워터마크 켜기 / 끄기 (Toggle) [OFF]";
-            };
+            _hotkeyService.HotkeyPressed += (s, e) => OnHotkeyPressed();
+        }
+
+        // 설정 변경 시 핫키 재등록 — SettingsWindow에서 Apply/OK 시 호출
+        private void OnHotkeySettingsChanged(WatermarkSettings settings)
+        {
+            if (_hotkeyService == null) return;
+
+            if (!System.Enum.TryParse<Key>(settings.HotkeyKey, out var key)) return;
+            uint vk = (uint)KeyInterop.VirtualKeyFromKey(key);
+
+            if (!_hotkeyService.Reregister(settings.HotkeyModifiers, vk))
+                ShowHotkeyConflictWarning(settings);
+        }
+
+        private bool TryRegisterHotkey(WatermarkSettings settings)
+        {
+            if (!System.Enum.TryParse<Key>(settings.HotkeyKey, out var key)) return false;
+            uint vk = (uint)KeyInterop.VirtualKeyFromKey(key);
+            return _hotkeyService!.Register(_hotkeyWindow!, settings.HotkeyModifiers, vk);
+        }
+
+        private void ShowHotkeyConflictWarning(WatermarkSettings settings)
+        {
+            System.Windows.MessageBox.Show(
+                $"단축키({settings.HotkeyKey})를 등록할 수 없습니다.\n다른 프로그램이 이미 사용 중일 수 있습니다.",
+                "DHScreenWatermark", MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+
+        private void OnHotkeyPressed()
+        {
+            _watermarkService?.Toggle();
+            if (_trayIcon?.ContextMenuStrip?.Items[0] is ToolStripMenuItem menuToggle)
+                menuToggle.Text = (_watermarkService?.IsVisible == true)
+                    ? "워터마크 켜기 / 끄기 (Toggle) [ON]"
+                    : "워터마크 켜기 / 끄기 (Toggle) [OFF]";
         }
 
         protected override void OnExit(ExitEventArgs e)

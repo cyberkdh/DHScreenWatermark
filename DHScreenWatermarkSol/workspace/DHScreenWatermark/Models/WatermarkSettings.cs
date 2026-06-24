@@ -5,6 +5,7 @@
 //	History			: 2026-06-16 최초 작성
 //				  2026-06-16 DataContract 직렬화(serialization) 어트리뷰트 추가
 //				  2026-06-16 CaptureExclusion 필드 추가
+//				  2026-06-24 HotkeyModifiers, HotkeyKey 필드 추가
 //	Copyrights		: Copyright ⓒCYBERKDH. All Rights Reserved.
 //////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -31,5 +32,11 @@ namespace DHScreenWatermark.Models
         // ON: 스크린샷·캡처 도구에서 워터마크 제외 / Exclude watermark from screen capture tools
         // OFF(기본): 캡처에도 표시 — 보안 워터마크 용도 / Include in capture (default, for security watermark)
         [DataMember] public bool   CaptureExclusion { get; set; } = false;
+
+        // 전역 단축키(global hotkey) 설정
+        // HotkeyModifiers: Win32 MOD_* 플래그 조합 (0x0002=Ctrl, 0x0004=Shift, 0x0001=Alt, 0x0008=Win)
+        // HotkeyKey      : WPF Key 열거형(enum) 이름 문자열 (예: "W", "F5")
+        [DataMember] public uint   HotkeyModifiers { get; set; } = 0x0006; // Ctrl+Shift
+        [DataMember] public string HotkeyKey       { get; set; } = "W";
     }
 }

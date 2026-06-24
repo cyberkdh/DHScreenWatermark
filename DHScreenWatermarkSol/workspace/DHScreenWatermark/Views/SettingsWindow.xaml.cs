@@ -5,6 +5,7 @@
 //	History			: 2026-06-16 최초 작성
 //				  2026-06-16 자동 맞춤(Auto Fit) 옵션 추가
 //				  2026-06-16 자동 시작(Auto Start) 레지스트리 체크박스 추가
+//				  2026-06-24 단축키(Hotkey) 설정 UI 추가
 //	Copyrights		: Copyright ⓒCYBERKDH. All Rights Reserved.
 //////////////////////////////////////////////////////////////////////////////////////////////////
 
@@ -15,23 +16,27 @@ using System.ComponentModel;
 using System;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
 using System.Windows.Media;
 
 namespace DHScreenWatermark.Views
 {
     public partial class SettingsWindow : Window
     {
-        private readonly SettingsViewModel _vm;
-        private readonly WatermarkService  _service;
-        private readonly WatermarkSettings _original;  // 취소(Cancel) 시 복원용
+        private readonly SettingsViewModel          _vm;
+        private readonly WatermarkService           _service;
+        private readonly WatermarkSettings          _original;          // 취소(Cancel) 시 복원용
+        private readonly Action<WatermarkSettings>? _onHotkeyChanged;   // 핫키 재등록 콜백 / Hotkey re-register callback
 
-        public SettingsWindow(WatermarkSettings current, WatermarkService service)
+        public SettingsWindow(WatermarkSettings current, WatermarkService service,
+                              Action<WatermarkSettings>? onHotkeyChanged = null)
         {
             InitializeComponent();
 
-            _service  = service;
-            _original = Clone(current);
-            _vm       = new SettingsViewModel(current);
+            _service          = service;
+            _original         = Clone(current);
+            _vm               = new SettingsViewModel(current);
+            _onHotkeyChanged  = onHotkeyChanged;
 
             DataContext = _vm;
 
@@ -160,14 +165,16 @@ namespace DHScreenWatermark.Views
         {
             var settings = _vm.ToSettings();
             _service.UpdateSettings(settings);
-            SettingsRepository.Save(settings);  // 즉시 파일 저장
+            _onHotkeyChanged?.Invoke(settings);
+            SettingsRepository.Save(settings);
         }
 
         private void BtnOk_Click(object sender, RoutedEventArgs e)
         {
             var settings = _vm.ToSettings();
             _service.UpdateSettings(settings);
-            SettingsRepository.Save(settings);  // 파일 저장 후 닫기
+            _onHotkeyChanged?.Invoke(settings);
+            SettingsRepository.Save(settings);
             Close();
         }
 
@@ -176,6 +183,40 @@ namespace DHScreenWatermark.Views
             // 원래 설정으로 복원 (저장하지 않음)
             _service.UpdateSettings(_original);
             Close();
+        }
+
+        // ── 단축키 (Hotkey) ──────────────────────────────────────────────────
+
+        // TextBox에서 키 조합을 캡처해 ViewModel에 반영
+        // e.Key == Key.System: Alt 조합 시 SystemKey에 실제 키가 담김
+        private void TxtHotkey_PreviewKeyDown(object sender, KeyEventArgs e)
+        {
+            e.Handled = true;
+
+            var key = e.Key == Key.System ? e.SystemKey : e.Key;
+
+            // Modifier 단독 입력은 무시 (Ctrl/Shift/Alt/Win 만 누른 경우)
+            if (key == Key.LeftCtrl  || key == Key.RightCtrl  ||
+                key == Key.LeftShift || key == Key.RightShift ||
+                key == Key.LeftAlt   || key == Key.RightAlt   ||
+                key == Key.LWin      || key == Key.RWin) return;
+
+            var mods = Keyboard.Modifiers;
+            uint fsModifiers = 0;
+            if (mods.HasFlag(ModifierKeys.Control)) fsModifiers |= 0x0002;
+            if (mods.HasFlag(ModifierKeys.Alt))     fsModifiers |= 0x0001;
+            if (mods.HasFlag(ModifierKeys.Shift))   fsModifiers |= 0x0004;
+            if (mods.HasFlag(ModifierKeys.Windows)) fsModifiers |= 0x0008;
+
+            _vm.HotkeyModifiers = fsModifiers;
+            _vm.HotkeyKey       = key.ToString();
+        }
+
+        // 초기화: 기본값 Ctrl+Shift+W 로 되돌리기
+        private void BtnHotkeyReset_Click(object sender, RoutedEventArgs e)
+        {
+            _vm.HotkeyModifiers = 0x0006; // Ctrl+Shift
+            _vm.HotkeyKey       = "W";
         }
 
         // ── 유틸리티 ──────────────────────────────────────────────────────────
@@ -192,8 +233,10 @@ namespace DHScreenWatermark.Views
             TileWidth        = src.TileWidth,
             TileHeight       = src.TileHeight,
             IsVisible        = src.IsVisible,
-            IsAutoFit        = src.IsAutoFit,        // 자동 맞춤 상태 복사 / Copy auto-fit state
-            CaptureExclusion = src.CaptureExclusion, // 캡처 방지 상태 복사 / Copy capture exclusion state
+            IsAutoFit        = src.IsAutoFit,
+            CaptureExclusion = src.CaptureExclusion,
+            HotkeyModifiers  = src.HotkeyModifiers,
+            HotkeyKey        = src.HotkeyKey,
         };
     }
 }

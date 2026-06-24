@@ -4,12 +4,15 @@
 //	Module			: SettingsViewModel
 //	History			: 2026-06-16 최초 작성
 //				  2026-06-16 자동 맞춤(Auto Fit) 옵션 추가
+//				  2026-06-24 전역 단축키(hotkey) 속성 추가
 //	Copyrights		: Copyright ⓒCYBERKDH. All Rights Reserved.
 //////////////////////////////////////////////////////////////////////////////////////////////////
 
 using DHScreenWatermark.Models;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Windows.Input;
 
 namespace DHScreenWatermark.ViewModels
 {
@@ -29,6 +32,8 @@ namespace DHScreenWatermark.ViewModels
         private double _tileHeight;       // 타일 세로 간격(px) / Tile repeat height in pixels
         private bool   _isAutoFit;        // 자동 맞춤 활성 여부 / Whether auto-fit is enabled
         private bool   _captureExclusion; // 캡처 방지 여부 / Whether capture exclusion is enabled
+        private uint   _hotkeyModifiers;  // Win32 MOD_* 플래그 조합 / Win32 MOD_* modifier flags
+        private string _hotkeyKey;        // WPF Key 열거형 이름 / WPF Key enum name (e.g. "W", "F5")
 
         // WatermarkSettings 모델에서 ViewModel 초기화 / Initialize ViewModel from WatermarkSettings model
         public SettingsViewModel(WatermarkSettings src)
@@ -43,6 +48,8 @@ namespace DHScreenWatermark.ViewModels
             _tileHeight       = src.TileHeight;
             _isAutoFit        = src.IsAutoFit;
             _captureExclusion = src.CaptureExclusion;
+            _hotkeyModifiers  = src.HotkeyModifiers;
+            _hotkeyKey        = src.HotkeyKey;
         }
 
         // 워터마크 텍스트 / Watermark display text
@@ -125,6 +132,35 @@ namespace DHScreenWatermark.ViewModels
             set { _captureExclusion = value; OnPropertyChanged(); }
         }
 
+        // 단축키 Modifier 플래그 / Hotkey modifier flags (Win32 MOD_* combination)
+        public uint HotkeyModifiers
+        {
+            get => _hotkeyModifiers;
+            set { _hotkeyModifiers = value; OnPropertyChanged(); OnPropertyChanged(nameof(HotkeyDisplay)); }
+        }
+
+        // 단축키 키 이름 / Hotkey key name (WPF Key enum name, e.g. "W", "F5")
+        public string HotkeyKey
+        {
+            get => _hotkeyKey;
+            set { _hotkeyKey = value; OnPropertyChanged(); OnPropertyChanged(nameof(HotkeyDisplay)); }
+        }
+
+        // TextBox 표시용 — "Ctrl+Shift+W" 형식 / Display string for TextBox — "Ctrl+Shift+W" format
+        public string HotkeyDisplay
+        {
+            get
+            {
+                var parts = new List<string>();
+                if ((_hotkeyModifiers & 0x0002) != 0) parts.Add("Ctrl");
+                if ((_hotkeyModifiers & 0x0008) != 0) parts.Add("Win");
+                if ((_hotkeyModifiers & 0x0001) != 0) parts.Add("Alt");
+                if ((_hotkeyModifiers & 0x0004) != 0) parts.Add("Shift");
+                if (!string.IsNullOrEmpty(_hotkeyKey)) parts.Add(_hotkeyKey);
+                return string.Join("+", parts);
+            }
+        }
+
         // 현재 ViewModel 상태를 WatermarkSettings 모델로 변환 / Convert current ViewModel state to WatermarkSettings model
         public WatermarkSettings ToSettings() => new WatermarkSettings
         {
@@ -139,6 +175,8 @@ namespace DHScreenWatermark.ViewModels
             IsVisible        = true,
             IsAutoFit        = _isAutoFit,
             CaptureExclusion = _captureExclusion,
+            HotkeyModifiers  = _hotkeyModifiers,
+            HotkeyKey        = _hotkeyKey,
         };
 
         // CallerMemberName: 호출한 속성 이름을 컴파일 타임에 자동 주입 / CallerMemberName injects the calling property name at compile time

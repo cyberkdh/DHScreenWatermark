@@ -59,6 +59,7 @@
                 <RowDefinition Height="32"/>                          <!-- 8: 타일 가로 -->
                 <RowDefinition Height="32"/>                          <!-- 9: 타일 세로 -->
                 <RowDefinition Height="Auto" MinHeight="32"/>         <!-- 10: 자동 시작 -->
+                <RowDefinition Height="32"/>                          <!-- 11: 단축키 -->
             </Grid.RowDefinitions>
 
             <!-- 워터마크 텍스트 (Text) -->
@@ -167,6 +168,17 @@
                 <TextBlock Text="Auto Start (Windows 시작 시 자동 실행)"
                            TextWrapping="Wrap"/>
             </CheckBox>
+
+            <!-- 단축키 (Hotkey): TextBox 클릭 후 키 조합 누르면 자동 인식 -->
+            <Label Grid.Row="11" Grid.Column="0" Content="단축키 (Hotkey)"/>
+            <TextBox Grid.Row="11" Grid.Column="1"
+                     x:Name="TxtHotkey"
+                     IsReadOnly="True"
+                     Text="{Binding HotkeyDisplay, Mode=OneWay}"
+                     PreviewKeyDown="TxtHotkey_PreviewKeyDown"
+                     ToolTip="클릭 후 키 조합을 누르세요 (예: Ctrl+Shift+W)"/>
+            <Button Grid.Row="11" Grid.Column="2" Content="초기화"
+                    Margin="4,0,0,0" Click="BtnHotkeyReset_Click"/>
         </Grid>
 
         <!-- ── 미리보기 (Preview) ── -->
